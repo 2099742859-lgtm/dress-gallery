@@ -1,0 +1,50 @@
+# Dress · 随机衣橱
+
+把 [big5468/Dress](https://github.com/big5468/Dress) 仓库里的 3,726 张照片做成的一个浏览界面：**每次刷新随机抽 10 张**，排成三列瀑布流。
+
+## 特点
+
+- **刷新即换片**：每次打开 / 刷新页面，从 3,726 张里随机抽 10 张，随机分布在 583 位作者之间，尽量避免同一批出现重复作者。
+- **不用下载图片**：所有图片直接走 jsDelivr 的 GitHub 边缘缓存，仓库本身只有 200 KB 数据清单。
+- **三列瀑布流**：按真实图片比例排版，LPT + 实测高度微调列高，图片加载前用比例占位，不抖动。
+- **灯箱浏览**：点击任意图片放大，支持 `←` `→` 切换、`Esc` 关闭、手机左右滑动；可一键「只看 TA 的 N 张」。
+- **其它**：`R` 键换一批、自动轮换（16 秒）、作者筛选、已相遇计数。
+
+## 本地预览
+
+```bash
+cd dress-gallery
+python3 -m http.server 8000
+# 打开 http://localhost:8000
+```
+
+直接双击 `index.html` 也能用（图片来自 CDN，需要联网）。
+
+## 结构
+
+```
+dress-gallery/
+├── index.html            # 页面结构
+├── assets/
+│   ├── style.css         # 排版与响应式
+│   └── app.js            # 随机抽样、瀑布流、灯箱
+├── data/
+│   └── images.js         # 图片清单（路径 / 尺寸 / 体积），约 198 KB
+└── scripts/
+    └── build_manifest.py # 重新扫描仓库生成清单
+```
+
+## 重新生成清单
+
+仓库更新后（先 `git pull` 或重新 clone）：
+
+```bash
+python3 scripts/build_manifest.py --repo ../Dress --out data/images.js
+```
+
+脚本会读取每张图片的尺寸（含 EXIF 方向），跳过损坏文件和过小的图标。
+
+## 数据与版权
+
+- 图片与项目内容来自 [big5468/Dress](https://github.com/big5468/Dress)，遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
+- 照片版权归各贡献者所有，本页面仅作非商业性的浏览展示，不复制、不改写原始文件。
