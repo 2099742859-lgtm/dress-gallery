@@ -570,6 +570,84 @@
     }, 180);
   });
 
+  /* ---------- sync log ---------- */
+
+  function renderLog() {
+    const entries = Array.isArray(window.DRESS_CHANGELOG) ? window.DRESS_CHANGELOG.slice() : [];
+    const section = document.getElementById('log');
+    const list = document.getElementById('logList');
+    if (!section || !list || !entries.length) return;
+
+    entries.sort(function (a, b) {
+      return String(b.d || '').localeCompare(String(a.d || ''));
+    });
+
+    entries.slice(0, 12).forEach(function (e, i) {
+      const li = document.createElement('li');
+      li.className = 'log__item' + (e.first ? ' log__item--first' : '');
+      li.style.setProperty('--d', (i * 45) + 'ms');
+
+      const date = document.createElement('span');
+      date.className = 'log__date';
+      date.textContent = String(e.d || '').slice(0, 10).replace(/-/g, '.');
+
+      const body = document.createElement('div');
+      const title = document.createElement('p');
+      title.className = 'log__what';
+
+      if (e.note) {
+        title.textContent = e.note;
+      } else if (e.commits) {
+        const n = document.createElement('b');
+        n.textContent = String(e.commits);
+        title.appendChild(document.createTextNode('合并上游 '));
+        title.appendChild(n);
+        title.appendChild(document.createTextNode(' 个新提交'));
+      } else {
+        title.appendChild(document.createTextNode('重新扫描上游仓库'));
+      }
+
+      if (e.added) {
+        const add = document.createElement('b');
+        add.textContent = '+' + e.added;
+        title.appendChild(document.createTextNode('，'));
+        title.appendChild(add);
+        title.appendChild(document.createTextNode(' 张照片'));
+      } else if (e.commits) {
+        title.appendChild(document.createTextNode('，照片数量未变'));
+      }
+
+      const sub = document.createElement('span');
+      sub.className = 'log__sub';
+      sub.textContent = '总计 ' + Number(e.total || TOTAL).toLocaleString('en-US') + ' 张';
+
+      body.appendChild(title);
+      body.appendChild(sub);
+
+      const links = document.createElement('div');
+      links.className = 'log__links';
+      [
+        ['上游对比', e.compare],
+        ['运行记录', e.run]
+      ].forEach(function (pair) {
+        if (!pair[1]) return;
+        const a = document.createElement('a');
+        a.href = pair[1];
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = pair[0] + ' ↗';
+        links.appendChild(a);
+      });
+
+      li.appendChild(date);
+      li.appendChild(body);
+      li.appendChild(links);
+      list.appendChild(li);
+    });
+
+    section.hidden = false;
+  }
+
   /* ---------- boot ---------- */
 
   function fillStats() {
@@ -596,6 +674,7 @@
   }
 
   fillStats();
+  renderLog();
   batchNo = 0;
   batch = makeBatch();
   batchNo = 1;

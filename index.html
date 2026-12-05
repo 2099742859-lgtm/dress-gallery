@@ -102,6 +102,22 @@
   </div>
 </main>
 
+<section class="log" id="log" hidden>
+  <div class="wrap">
+    <div class="log__head">
+      <div class="log__headL">
+        <span class="eyebrow eyebrow--dim"><i class="dot"></i>Sync Log</span>
+        <h2 class="log__title">更新公告</h2>
+      </div>
+      <p class="log__note">
+        仓库每两天自动比对一次上游 <a href="https://github.com/big5468/Dress" target="_blank" rel="noopener">big5468/Dress</a>。
+        检测到新提交后，会重新扫描全部照片、合并进本站，并在这里留下一条记录。
+      </p>
+    </div>
+    <ol class="log__list" id="logList"></ol>
+  </div>
+</section>
+
 <footer class="about" id="about">
   <div class="wrap about__grid">
     <div class="about__col">
@@ -165,6 +181,7 @@
 
 <noscript><p style="padding:24px;font-family:monospace;font-size:12px">这个页面需要启用 JavaScript 才能随机抽取图片。</p></noscript>
 <script src="data/images.js"></script>
+<script src="data/changelog.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>

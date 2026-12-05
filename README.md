@@ -60,8 +60,25 @@ python3 scripts/build_manifest.py --repo ../Dress --out data/images.js
 | 检查方式 | 调用 GitHub API 读取 `big5468/Dress` 的 HEAD 提交，与 `data/upstream.json` 记录比对 |
 | 有新提交时 | 浅克隆上游 → 重新扫描生成 `data/images.js` → 记录新 HEAD → 提交并推送 → 自动重新部署 |
 | 没有新提交 | 直接跳过，不下载 1.6 GB 仓库 |
+| 合并之后 | 在页面底部追加一条更新公告，并重新部署 |
 
 也可以在 Actions 页面手动点 **Run workflow** 强制检查一次。
+
+## 更新公告
+
+页面底部有一个「更新公告 / Sync Log」区块，数据在 `data/changelog.js`。
+
+同步任务在合并完成后会自动追加一条记录，内容包括：日期、上游新提交数、新增照片数、当前总数，以及「上游对比」和「运行记录」两个链接。
+
+```bash
+# 手动补一条（一般不需要，Actions 会自动写）
+python3 scripts/append_changelog.py --file data/changelog.js \
+  --date 2026-12-08 --commits 3 --added 12 --total 3738 \
+  --compare https://github.com/big5468/Dress/compare/aaa...bbb \
+  --run https://github.com/2099742859-lgtm/dress-gallery/actions/runs/123
+```
+
+同一天多次同步会合并成一条，最多保留 40 条。
 
 ## 数据与版权
 

@@ -755,6 +755,138 @@ a { color: inherit; }
 
 .colophon .mono { font-size: 8.5px; letter-spacing: .14em; }
 
+/* ---------- sync log ---------- */
+
+.log {
+  position: relative;
+  z-index: 2;
+  border-top: 1px solid var(--line);
+  padding-block: clamp(30px, 4.4vw, 58px) clamp(14px, 2.4vw, 30px);
+}
+
+.log__head {
+  display: grid;
+  grid-template-columns: .9fr 1.35fr 1.05fr;
+  gap: clamp(26px, 4vw, 64px);
+  align-items: end;
+  margin-bottom: clamp(20px, 2.6vw, 34px);
+}
+
+.log__title {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(26px, 2.7vw, 38px);
+  line-height: 1.1;
+  letter-spacing: -.015em;
+  margin: 12px 0 0;
+}
+
+.log__note {
+  margin: 0;
+  grid-column: 2 / span 2;
+  font-size: 12.5px;
+  line-height: 1.85;
+  color: var(--ink-3);
+  max-width: 62ch;
+}
+
+.log__note a { color: var(--ink-2); text-decoration: none; border-bottom: 1px solid var(--line); }
+.log__note a:hover { color: var(--accent); border-color: var(--accent); }
+
+.log__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.log__item {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: baseline;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-soft);
+  animation: logIn .5s var(--ease) both;
+  animation-delay: var(--d, 0ms);
+}
+
+@keyframes logIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.log__date {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: .1em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.log__what {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  min-width: 0;
+}
+
+.log__what b {
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.log__sub {
+  display: block;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  color: var(--muted);
+}
+
+.log__item--first .log__what::after {
+  content: "首次";
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 8px;
+  letter-spacing: .1em;
+  color: var(--muted);
+  vertical-align: 1px;
+}
+
+.log__links {
+  display: flex;
+  gap: 14px;
+  white-space: nowrap;
+}
+
+.log__links a {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: .06em;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color .25s, border-color .25s;
+}
+
+.log__links a:hover { color: var(--accent); border-color: var(--accent); }
+
+@media (max-width: 860px) {
+  .log__head { grid-template-columns: 1fr; align-items: start; }
+  .log__note { grid-column: 1; }
+  .log__item { grid-template-columns: 1fr; gap: 6px; padding: 14px 0; }
+  .log__date { order: -1; }
+  .log__links { gap: 16px; }
+}
+
 /* ---------- lightbox ---------- */
 
 .lb__ambient {

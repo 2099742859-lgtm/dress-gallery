@@ -7,6 +7,11 @@ on:
     # 每周一、周四 09:00 (UTC+8)：平均每 3.5 天检查一次上游新提交
     - cron: '0 1 * * 1,4'
   workflow_dispatch:
+    inputs:
+      force:
+        description: 忽略提交比对，强制重新扫描上游
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -25,8 +30,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    outputs:
-      changed: ${{ steps.upstream.outputs.changed }}
     steps:
       - name: Checkout gallery
         uses: actions/checkout@v4
@@ -37,12 +40,20 @@ jobs:
         if: github.event_name != 'push'
         run: |
           set -euo pipefail
-          HEAD_SHA=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/commits/${UPSTREAM_BRANCH}" | python -c 'import json,sys;print(json.load(sys.stdin)["sha"])')
-          echo "upstream head: $HEAD_SHA"
+          HEAD_SHA=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/commits/${UPSTREAM_BRANCH}" \
+            | python -c 'import json,sys;print(json.load(sys.stdin)["sha"])')
           OLD_SHA=""
-          [ -f data/upstream.json ] && OLD_SHA=$(python -c 'import json;print(json.load(open("data/upstream.json")).get("sha",""))')
+          if [ -f data/upstream.json ]; then
+            OLD_SHA=$(python -c 'import json;print(json.load(open("data/upstream.json")).get("sha",""))')
+          fi
+          echo "upstream head: $HEAD_SHA"
           echo "recorded:      ${OLD_SHA:-<none>}"
-          if [ "$HEAD_SHA" = "$OLD_SHA" ]; then
+          echo "prev=$OLD_SHA" >> "$GITHUB_OUTPUT"
+          if [ "${{ inputs.force }}" = "true" ]; then
+            echo "手动强制同步，跳过比对"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          elif [ "$HEAD_SHA" = "$OLD_SHA" ]; then
             echo "上游没有新提交，跳过扫描"
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
@@ -61,40 +72,78 @@ jobs:
         run: git clone --depth 1 --single-branch --branch "$UPSTREAM_BRANCH" "https://github.com/${UPSTREAM}.git" /tmp/Dress
 
       - name: Rebuild image manifest
+        id: manifest
         if: steps.upstream.outputs.changed == 'true'
         run: |
+          set -euo pipefail
+          OLD=$(python scripts/count_images.py data/images.js)
+          echo "旧清单: $OLD 张"
           python -m pip install --quiet pillow
           python scripts/build_manifest.py --repo /tmp/Dress --out data/images.js
+          NEW=$(python scripts/count_images.py data/images.js)
+          echo "新清单: $NEW 张"
+          echo "old=$OLD" >> "$GITHUB_OUTPUT"
+          echo "new=$NEW" >> "$GITHUB_OUTPUT"
+
+      # 取上游这段提交区间的数量与对比链接，用于公告里的「上游对比」
+      - name: Fetch upstream commit range
+        id: range
+        if: steps.upstream.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          PREV="${{ steps.upstream.outputs.prev }}"
+          HEAD="${{ steps.upstream.outputs.sha }}"
+          COMPARE="https://github.com/${UPSTREAM}/compare/${PREV}...${HEAD}"
+          COMMITS=0
+          if [ -n "$PREV" ]; then
+            RESP=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/compare/${PREV}...${HEAD}" || true)
+            if [ -n "$RESP" ]; then
+              COMMITS=$(printf '%s' "$RESP" | python -c 'import json,sys;print(json.load(sys.stdin).get("total_commits",0))' 2>/dev/null || echo 0)
+              URL=$(printf '%s' "$RESP" | python -c 'import json,sys;print(json.load(sys.stdin).get("html_url",""))' 2>/dev/null || echo "")
+              if [ -n "$URL" ]; then COMPARE="$URL"; fi
+            fi
+          fi
+          echo "commits=$COMMITS" >> "$GITHUB_OUTPUT"
+          echo "compare=$COMPARE" >> "$GITHUB_OUTPUT"
+
+      # 合并完成后，在页面底部的「更新公告」里追加一条
+      - name: Append sync announcement
+        if: steps.upstream.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          ADDED=$(( ${{ steps.manifest.outputs.new }} - ${{ steps.manifest.outputs.old }} ))
+          if [ "$ADDED" -eq 0 ] && [ "${{ steps.range.outputs.commits }}" -eq 0 ]; then
+            echo "既没有新提交也没有新照片，不写公告"
+            exit 0
+          fi
+          python scripts/append_changelog.py \
+            --file data/changelog.js \
+            --date "$(date -u +%Y-%m-%d)" \
+            --commits "${{ steps.range.outputs.commits }}" \
+            --added "$ADDED" \
+            --total "${{ steps.manifest.outputs.new }}" \
+            --compare "${{ steps.range.outputs.compare }}" \
+            --run "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
       - name: Record upstream head
         if: steps.upstream.outputs.changed == 'true'
-        run: |
-          python - "${{ steps.upstream.outputs.sha }}" <<'PY'
-          import json, sys, datetime
-          json.dump(
-              {"sha": sys.argv[1], "checked_at": datetime.datetime.utcnow().isoformat(timespec="seconds") + "Z"},
-              open("data/upstream.json", "w"), ensure_ascii=False, indent=2,
-          )
-          PY
-          echo >> data/upstream.json && echo "" >> data/upstream.json
+        run: python scripts/record_upstream.py "${{ steps.upstream.outputs.sha }}" data/upstream.json
 
-      - name: Commit manifest if upstream changed
+      - name: Commit manifest and announcement
         if: steps.upstream.outputs.changed == 'true'
         run: |
           git config user.name "dress-bot"
           git config user.email "dress-bot@users.noreply.github.com"
-          git add data/images.js data/upstream.json
+          git add data/images.js data/upstream.json data/changelog.js
           if git diff --cached --quiet; then
-            echo "清单无变化"
+            echo "没有需要提交的变化"
           else
-            git commit -m "chore: sync ${UPSTREAM} ${GITHUB_SHA:0:7} ($(date -u +%Y-%m-%d))"
+            git commit -m "chore(sync): ${UPSTREAM} ${GITHUB_SHA:0:7} · +${{ steps.manifest.outputs.new }} 张 ($(date -u +%Y-%m-%d))"
             git push
           fi
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
