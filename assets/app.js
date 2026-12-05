@@ -1,0 +1,603 @@
+/* Dress — 随机衣橱
+   数据来自 window.DRESS_DATA（由仓库扫描生成），图片始终从 GitHub CDN 读取。 */
+(function () {
+  'use strict';
+
+  const BATCH_SIZE = 10;
+  const AUTO_MS = 16000;
+  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/big5468/Dress@master/';
+  const SECONDARY_BASE = 'https://fastly.jsdelivr.net/gh/big5468/Dress@master/';
+  const TERTIARY_BASE = 'https://gcore.jsdelivr.net/gh/big5468/Dress@master/';
+  const GITHUB_BLOB = 'https://github.com/big5468/Dress/blob/master/';
+
+  const source = window.DRESS_DATA;
+  const grid = document.getElementById('grid');
+  const bar = document.getElementById('bar');
+
+  if (!source || !Array.isArray(source.images) || !source.images.length) {
+    document.getElementById('empty').hidden = false;
+    return;
+  }
+
+  /* ---------- data ---------- */
+
+  function authorOf(path) {
+    const parts = path.split('/');
+    if (parts.length >= 3) return parts[1];
+    if (parts.length === 2) return parts[1].replace(/\.[^.]+$/, '');
+    return 'archive';
+  }
+
+  const IMAGES = source.images.map(function (row) {
+    return { p: row[0], w: row[1], h: row[2], s: row[3], c: row[4] || '', a: authorOf(row[0]) };
+  });
+
+  const TOTAL = IMAGES.length;
+  const AUTHOR_MAP = new Map();
+  IMAGES.forEach(function (img, i) {
+    if (!AUTHOR_MAP.has(img.a)) AUTHOR_MAP.set(img.a, []);
+    AUTHOR_MAP.get(img.a).push(i);
+  });
+
+  const AUTHORS = Array.from(AUTHOR_MAP.keys());
+  const AUTHOR_COUNT = AUTHORS.length;
+  const SECTIONS = source.meta && source.meta.letters ? Object.keys(source.meta.letters).length : 27;
+
+  /* ---------- url helpers ---------- */
+
+  function encodePath(p) {
+    return p.split('/').map(encodeURIComponent).join('/');
+  }
+
+  function rawUrl(p) {
+    return PRIMARY_BASE + encodePath(p);
+  }
+
+  // 直接使用 jsDelivr 的 GitHub 边缘缓存，避免第三方缩放服务的并发限制
+  function thumbUrl(p) {
+    return rawUrl(p);
+  }
+
+  function fallbacks(p) {
+    const enc = encodePath(p);
+    return [
+      rawUrl(p),
+      SECONDARY_BASE + enc,
+      TERTIARY_BASE + enc,
+      '../Dress/' + enc
+    ];
+  }
+
+  function formatSize(bytes) {
+    if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
+
+  function pad(n, len) {
+    return String(n).padStart(len, '0');
+  }
+
+  /* ---------- state ---------- */
+
+  let batch = [];
+  let batchNo = 0;
+  let filteredAuthor = null;
+  let autoTimer = null;
+  let autoOn = false;
+  let lbIndex = 0;
+  let lbOpen = false;
+  let resumeAuto = false;
+  const recent = new Set();
+  const seen = new Set();
+
+  /* ---------- sampling ---------- */
+
+  function weightedAuthors(k) {
+    const scored = [];
+    for (let i = 0; i < AUTHORS.length; i++) {
+      const weight = Math.sqrt(AUTHOR_MAP.get(AUTHORS[i]).length);
+      // Efraimidis–Spirakis: key = u^(1/w)，取最大的 k 个
+      const key = Math.pow(Math.random(), 1 / weight);
+      scored.push([AUTHORS[i], key]);
+    }
+    scored.sort(function (a, b) { return b[1] - a[1]; });
+    return scored.slice(0, k).map(function (x) { return x[0]; });
+  }
+
+  function pickIndexForAuthor(author, used) {
+    const list = AUTHOR_MAP.get(author) || [];
+    if (!list.length) return -1;
+    let pool = list;
+    if (list.length > 1) {
+      const fresh = list.filter(function (i) {
+        return !recent.has(IMAGES[i].p) && !used.has(i);
+      });
+      if (fresh.length) pool = fresh;
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function makeBatch() {
+    const picked = [];
+    const used = new Set();
+
+    if (filteredAuthor) {
+      const list = (AUTHOR_MAP.get(filteredAuthor) || []).slice();
+      for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = list[i]; list[i] = list[j]; list[j] = t;
+      }
+      const fresh = list.filter(function (i) { return !recent.has(IMAGES[i].p); });
+      const order = fresh.concat(list.filter(function (i) { return fresh.indexOf(i) === -1; }));
+      order.slice(0, BATCH_SIZE).forEach(function (i) {
+        picked.push(IMAGES[i]);
+        used.add(i);
+      });
+    } else {
+      weightedAuthors(BATCH_SIZE).forEach(function (author) {
+        const idx = pickIndexForAuthor(author, used);
+        if (idx >= 0 && !used.has(idx)) {
+          picked.push(IMAGES[idx]);
+          used.add(idx);
+        }
+      });
+      // 作者数不足时，从全库补齐
+      let guard = 0;
+      while (picked.length < BATCH_SIZE && guard < 400) {
+        guard++;
+        const idx = Math.floor(Math.random() * TOTAL);
+        if (!used.has(idx)) {
+          picked.push(IMAGES[idx]);
+          used.add(idx);
+        }
+      }
+    }
+
+    picked.forEach(function (img) {
+      recent.add(img.p);
+      seen.add(img.p);
+    });
+    while (recent.size > 90) {
+      recent.delete(recent.values().next().value);
+    }
+    return picked;
+  }
+
+  /* ---------- layout ---------- */
+
+  function columnCount() {
+    const width = grid.clientWidth || window.innerWidth;
+    if (width >= 1520) return 4;
+    if (width >= 1000) return 3;
+    return 2;
+  }
+
+  let currentCols = 0;
+
+  function makeColumns(count) {
+    currentCols = count;
+    grid.innerHTML = '';
+    const cols = [];
+    for (let i = 0; i < count; i++) {
+      const col = document.createElement('div');
+      col.className = 'masonry__col';
+      grid.appendChild(col);
+      cols.push({ el: col, h: 0 });
+    }
+    return cols;
+  }
+
+  function cardHeight(img) {
+    const ratio = Math.max(0.58, Math.min(1.9, img.w / img.h));
+    return 1 / ratio + 0.26;
+  }
+
+  // 用真实渲染高度做一次微调，把最长列的卡片挪到最短列
+  function balance(cols) {
+    const gap = parseFloat(getComputedStyle(grid).gap) || 20;
+    for (let pass = 0; pass < 5; pass++) {
+      cols.forEach(function (c) { c.h = c.el.getBoundingClientRect().height; });
+      let max = cols[0];
+      let min = cols[0];
+      cols.forEach(function (c) {
+        if (c.h > max.h) max = c;
+        if (c.h < min.h) min = c;
+      });
+      const diff = max.h - min.h;
+      if (diff < 48) return;
+      let best = null;
+      let bestDiff = diff;
+      Array.prototype.forEach.call(max.el.children, function (card) {
+        const h = card.getBoundingClientRect().height + gap;
+        const after = Math.abs((max.h - h) - (min.h + h));
+        if (after < bestDiff - 2) { bestDiff = after; best = card; }
+      });
+      if (!best) return;
+      min.el.appendChild(best);
+    }
+  }
+
+  // 最短列优先（LPT）：先放高图，列高最接近
+  function layout() {
+    const cols = makeColumns(columnCount());
+    const items = batch.map(function (img) {
+      return { img: img, h: cardHeight(img) };
+    });
+    const byHeight = items.slice().sort(function (a, b) { return b.h - a.h; });
+
+    byHeight.forEach(function (it, order) {
+      const card = buildCard(it.img, order);
+      let target = cols[0];
+      for (let k = 1; k < cols.length; k++) {
+        if (cols[k].h < target.h - 0.0001) target = cols[k];
+      }
+      target.el.appendChild(card);
+      target.h += it.h;
+      it.card = card;
+    });
+
+    balance(cols);
+
+    // 按列优先的视觉顺序编号，并让灯箱顺序与编号一致
+    const visual = [];
+    cols.forEach(function (col) {
+      Array.prototype.forEach.call(col.el.children, function (card) {
+        visual.push(card);
+      });
+    });
+    visual.forEach(function (card, i) {
+      card.dataset.index = String(i);
+      const num = card.querySelector('.card__num');
+      if (num) num.textContent = pad(i + 1, 2);
+    });
+    batch = visual.map(function (card) {
+      return IMAGES[Number(card.dataset.img)];
+    });
+    updateBar();
+  }
+
+  /* ---------- card ---------- */
+
+  function buildCard(img, order) {
+    const card = document.createElement('figure');
+    card.className = 'card';
+    card.style.setProperty('--delay', (order * 55) + 'ms');
+    card.dataset.img = String(IMAGES.indexOf(img));
+    card.tabIndex = 0;
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', '@' + img.a + ' 的照片，点击查看大图');
+
+    const ratio = Math.max(0.58, Math.min(1.9, img.w / img.h));
+    const frame = document.createElement('div');
+    frame.className = 'card__frame';
+    frame.style.aspectRatio = String(ratio);
+    if (img.c) frame.style.setProperty('--ph', '#' + img.c);
+
+    const im = document.createElement('img');
+    im.alt = '@' + img.a + ' 的照片';
+    im.loading = order < 4 ? 'eager' : 'lazy';
+    im.decoding = 'async';
+    im.referrerPolicy = 'no-referrer';
+
+    const urls = fallbacks(img.p);
+    let step = 0;
+    im.addEventListener('error', function () {
+      step++;
+      if (step < urls.length) {
+        im.src = urls[step];
+      } else {
+        card.classList.add('is-failed');
+        frame.classList.add('is-failed');
+      }
+    });
+    im.addEventListener('load', function () {
+      card.classList.add('is-loaded');
+    });
+    im.src = urls[0];
+
+    const num = document.createElement('span');
+    num.className = 'card__num';
+    num.textContent = '';
+
+    const zoom = document.createElement('span');
+    zoom.className = 'card__zoom';
+    zoom.textContent = '查看 ↗';
+
+    frame.appendChild(im);
+    frame.appendChild(num);
+    frame.appendChild(zoom);
+
+    const cap = document.createElement('figcaption');
+    const author = document.createElement('span');
+    author.className = 'card__author';
+    const at = document.createElement('span');
+    at.className = 'at';
+    at.textContent = '@';
+    author.appendChild(at);
+    author.appendChild(document.createTextNode(img.a));
+
+    const meta = document.createElement('span');
+    meta.className = 'card__meta';
+    meta.textContent = img.w + '×' + img.h;
+
+    cap.appendChild(author);
+    cap.appendChild(meta);
+    card.appendChild(frame);
+    card.appendChild(cap);
+
+    card.addEventListener('click', function () { openLightbox(Number(card.dataset.index) || 0); });
+    card.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openLightbox(Number(card.dataset.index) || 0);
+      }
+    });
+
+    return card;
+  }
+
+  /* ---------- ui ---------- */
+
+  function updateBar() {
+    document.getElementById('batchNo').textContent = pad(batchNo, 3);
+    document.getElementById('batchCount').textContent =
+      batch.length + ' of ' + TOTAL.toLocaleString('en-US');
+    document.getElementById('seenCount').textContent = '已相遇 ' + seen.size;
+
+    const filter = document.getElementById('filter');
+    if (filteredAuthor) {
+      document.getElementById('filterName').textContent = '@' + filteredAuthor + ' · ' +
+        (AUTHOR_MAP.get(filteredAuthor) || []).length + ' 张';
+      filter.hidden = false;
+    } else {
+      filter.hidden = true;
+    }
+  }
+
+  function nextBatch() {
+    if (lbOpen) closeLightbox();
+    batchNo++;
+    batch = makeBatch();
+    layout();
+    if (autoOn) restartAuto();
+  }
+
+  function setFilter(author) {
+    filteredAuthor = author;
+    batchNo = 0;
+    nextBatch();
+    window.scrollTo({ top: document.getElementById('gallery').offsetTop - 58, behavior: 'smooth' });
+  }
+
+  /* ---------- lightbox ---------- */
+
+  const lb = document.getElementById('lb');
+  const lbImg = document.getElementById('lbImg');
+  const lbStage = document.getElementById('lbStage');
+
+  function openLightbox(index) {
+    lbIndex = index;
+    lbOpen = true;
+    lb.classList.add('is-open');
+    lb.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    resumeAuto = autoOn;
+    if (autoOn) stopAuto();
+    updateLightbox();
+  }
+
+  function closeLightbox() {
+    lbOpen = false;
+    lb.classList.remove('is-open', 'is-loading');
+    lb.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    lbImg.removeAttribute('src');
+    if (resumeAuto) {
+      resumeAuto = false;
+      startAuto();
+    }
+  }
+
+  function stepLightbox(delta) {
+    if (!lbOpen || !batch.length) return;
+    lbIndex = (lbIndex + delta + batch.length) % batch.length;
+    updateLightbox();
+  }
+
+  let lbStep = 0;
+  let lbUrls = [];
+
+  function updateLightbox() {
+    const img = batch[lbIndex];
+    if (!img) return;
+
+    lbUrls = [
+      thumbUrl(img.p),
+      rawUrl(img.p),
+      SECONDARY_BASE + encodePath(img.p),
+      TERTIARY_BASE + encodePath(img.p),
+      '../Dress/' + encodePath(img.p)
+    ];
+    lbStep = 0;
+    lbImg.classList.remove('is-ready');
+    lb.classList.add('is-loading');
+
+    lbImg.onload = function () {
+      lb.classList.remove('is-loading');
+      lbImg.classList.add('is-ready');
+    };
+    lbImg.onerror = function () {
+      lbStep++;
+      if (lbStep < lbUrls.length) {
+        lbImg.src = lbUrls[lbStep];
+      } else {
+        lb.classList.remove('is-loading');
+      }
+    };
+    lbImg.src = lbUrls[0];
+    lbImg.alt = '@' + img.a + ' 的照片';
+
+    const ambient = document.getElementById('lbAmbient');
+    ambient.src = thumbUrl(img.p);
+
+    document.getElementById('lbIndex').textContent = pad(lbIndex + 1, 2);
+    document.getElementById('lbTotal').textContent = pad(batch.length, 2);
+    document.getElementById('lbAuthor').textContent = img.a;
+    document.getElementById('lbFile').textContent = img.p;
+    document.getElementById('lbMeta').textContent =
+      img.w + '×' + img.h + ' · ' + formatSize(img.s);
+    document.getElementById('lbRaw').href = rawUrl(img.p);
+    document.getElementById('lbGithub').href = GITHUB_BLOB + encodePath(img.p);
+
+    const only = document.getElementById('lbOnly');
+    const authorTotal = (AUTHOR_MAP.get(img.a) || []).length;
+    only.textContent = '只看 TA 的 ' + authorTotal + ' 张';
+    only.hidden = authorTotal < 2;
+
+    // 预载相邻图片
+    [-1, 1].forEach(function (d) {
+      const n = batch[(lbIndex + d + batch.length) % batch.length];
+      if (n) {
+        const pre = new Image();
+        pre.src = thumbUrl(n.p);
+      }
+    });
+  }
+
+  /* ---------- auto ---------- */
+
+  function startAuto() {
+    stopAuto();
+    autoOn = true;
+    bar.classList.add('is-auto');
+    document.getElementById('autoBtn').classList.add('is-on');
+    document.getElementById('autoBtn').setAttribute('aria-pressed', 'true');
+    restartAuto();
+  }
+
+  function restartAuto() {
+    clearInterval(autoTimer);
+    const progress = document.getElementById('barProgress');
+    bar.classList.remove('is-auto');
+    void progress.offsetWidth;
+    bar.classList.add('is-auto');
+    autoTimer = setInterval(function () {
+      if (lbOpen) return;
+      nextBatch();
+    }, AUTO_MS);
+  }
+
+  function stopAuto() {
+    autoOn = false;
+    clearInterval(autoTimer);
+    autoTimer = null;
+    bar.classList.remove('is-auto');
+    const btn = document.getElementById('autoBtn');
+    btn.classList.remove('is-on');
+    btn.setAttribute('aria-pressed', 'false');
+  }
+
+  /* ---------- events ---------- */
+
+  document.getElementById('shuffleBtn').addEventListener('click', nextBatch);
+  document.getElementById('moreBtn').addEventListener('click', nextBatch);
+  document.getElementById('autoBtn').addEventListener('click', function () {
+    if (autoOn) stopAuto(); else startAuto();
+  });
+  document.getElementById('filterChip').addEventListener('click', function () {
+    filteredAuthor = null;
+    batchNo = 0;
+    nextBatch();
+  });
+  document.getElementById('lbOnly').addEventListener('click', function () {
+    const img = batch[lbIndex];
+    if (!img) return;
+    closeLightbox();
+    setFilter(img.a);
+  });
+
+  document.getElementById('lbClose').addEventListener('click', closeLightbox);
+  document.getElementById('lbPrev').addEventListener('click', function (e) { e.stopPropagation(); stepLightbox(-1); });
+  document.getElementById('lbNext').addEventListener('click', function (e) { e.stopPropagation(); stepLightbox(1); });
+
+  lbStage.addEventListener('click', function (e) {
+    if (e.target === lbStage) closeLightbox();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (lbOpen) {
+      if (e.key === 'Escape') closeLightbox();
+      else if (e.key === 'ArrowRight') stepLightbox(1);
+      else if (e.key === 'ArrowLeft') stepLightbox(-1);
+      else if (e.key === 'r' || e.key === 'R') { closeLightbox(); nextBatch(); }
+      return;
+    }
+    const tag = document.activeElement && document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.key === 'r' || e.key === 'R') {
+      e.preventDefault();
+      nextBatch();
+    }
+  });
+
+  // 触屏滑动
+  let touchX = null;
+  let touchY = null;
+  lbStage.addEventListener('touchstart', function (e) {
+    touchX = e.touches[0].clientX;
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
+
+  lbStage.addEventListener('touchend', function (e) {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    const dy = e.changedTouches[0].clientY - touchY;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+      stepLightbox(dx < 0 ? 1 : -1);
+    }
+    touchX = null;
+    touchY = null;
+  }, { passive: true });
+
+  let resizeTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      if (columnCount() === currentCols) return;
+      grid.classList.add('no-anim');
+      layout();
+      requestAnimationFrame(function () { grid.classList.remove('no-anim'); });
+    }, 180);
+  });
+
+  /* ---------- boot ---------- */
+
+  function fillStats() {
+    const photos = document.querySelector('.stat dd[data-count="3726"]');
+    const people = document.querySelector('.stat dd[data-count="583"]');
+    if (photos) photos.textContent = TOTAL.toLocaleString('en-US');
+    if (people) people.textContent = String(AUTHOR_COUNT);
+    const sections = document.querySelectorAll('.stat dd')[2];
+    if (sections) sections.textContent = String(SECTIONS);
+    document.getElementById('colophonStats').textContent =
+      TOTAL.toLocaleString('en-US') + ' 张 · ' + AUTHOR_COUNT + ' 位贡献者';
+
+    const countText = TOTAL.toLocaleString('en-US');
+    document.title = 'Dress — 随机衣橱 · ' + countText + ' 张照片';
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) {
+      desc.setAttribute('content',
+        'big5468/Dress 开源图集的可视化浏览界面：每次刷新，从 ' + countText + ' 张照片里随机抽 10 张。');
+    }
+    const og = document.querySelector('meta[property="og:description"]');
+    if (og) {
+      og.setAttribute('content', '从 ' + countText + ' 张照片里，每次随机取出 10 张。刷新即换一批。');
+    }
+  }
+
+  fillStats();
+  batchNo = 0;
+  batch = makeBatch();
+  batchNo = 1;
+  layout();
+})();

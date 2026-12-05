@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Dress — 随机衣橱 · 3,726 张照片</title>
+<meta name="description" content="big5468/Dress 开源图集的可视化浏览界面：每次刷新，从 3,726 张照片里随机抽 10 张。">
+<meta property="og:title" content="Dress — 随机衣橱">
+<meta property="og:description" content="从 3,726 张开源照片里，每次随机取出 10 张。刷新即换一批。">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#f3eee6">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://images.weserv.nl" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5.0.8/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5.0.8/400-italic.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f3eee6'/%3E%3Ctext x='16' y='24' font-family='Georgia,serif' font-size='24' text-anchor='middle' fill='%231a1512'%3ED%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<div class="grain" aria-hidden="true"></div>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero__top">
+      <span class="eyebrow"><i class="dot"></i>Open Source Photo Archive</span>
+      <nav class="hero__nav">
+        <a href="#gallery">浏览</a>
+        <a href="#about">关于</a>
+        <a href="https://github.com/big5468/Dress" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+
+    <div class="hero__title">
+      <h1 class="wordmark">Dress<span class="wordmark__dot">.</span></h1>
+      <div class="hero__tag">
+        <span class="tagline">随机<br>衣橱</span>
+        <span class="tagline__en">Wardrobe<br>Randomizer</span>
+      </div>
+    </div>
+
+    <div class="hero__bottom">
+      <p class="intro">
+        这是 <a href="https://github.com/big5468/Dress" target="_blank" rel="noopener">big5468/Dress</a> 的一个浏览界面。没有推荐算法，也没有排行榜——只有一个装满照片的衣柜。每次刷新，随机取出 <b>10</b> 张。
+      </p>
+      <dl class="stats">
+        <div class="stat">
+          <dt>Photos</dt>
+          <dd data-count="3726">3,726</dd>
+        </div>
+        <div class="stat">
+          <dt>Contributors</dt>
+          <dd data-count="583">583</dd>
+        </div>
+        <div class="stat">
+          <dt>Sections</dt>
+          <dd>27</dd>
+        </div>
+      </dl>
+    </div>
+  </div>
+</header>
+
+<div class="bar" id="bar">
+  <div class="bar__inner">
+    <div class="bar__meta">
+      <i class="dot dot--live"></i>
+      <span class="mono">Batch <b id="batchNo">001</b></span>
+      <span class="bar__sep">/</span>
+      <span class="mono" id="batchCount">10 of 3,726</span>
+      <span class="bar__sep bar__sep--wide">/</span>
+      <span class="mono bar__seen" id="seenCount">已相遇 10</span>
+    </div>
+    <div class="bar__hint mono" id="barHint">按 <kbd>R</kbd> 换一批 · 点击图片看大图</div>
+    <div class="bar__actions">
+      <button class="btn btn--ghost" id="autoBtn" type="button" aria-pressed="false">
+        <i class="btn__pip"></i><span>自动</span>
+      </button>
+      <button class="btn btn--solid" id="shuffleBtn" type="button">
+        <span>换一批</span><kbd>R</kbd>
+      </button>
+    </div>
+    <div class="bar__progress" id="barProgress" aria-hidden="true"></div>
+  </div>
+</div>
+
+<main class="gallery" id="gallery">
+  <div class="wrap">
+    <div class="filter" id="filter" hidden>
+      <span class="mono">仅看</span>
+      <button class="chip" id="filterChip" type="button"><span id="filterName"></span><i>×</i></button>
+    </div>
+    <div class="masonry" id="grid" aria-live="polite"></div>
+    <p class="empty" id="empty" hidden>没有找到照片。</p>
+    <div class="more">
+      <button class="more__btn" id="moreBtn" type="button">
+        <span>再换一批</span>
+        <i class="more__line"></i>
+      </button>
+      <span class="more__hint mono">每一次刷新，都是一次不同的相遇</span>
+    </div>
+  </div>
+</main>
+
+<footer class="about" id="about">
+  <div class="wrap about__grid">
+    <div class="about__col">
+      <span class="eyebrow eyebrow--dim"><i class="dot"></i>About</span>
+      <h2 class="about__title">一个关于<br>「分享」的项目</h2>
+    </div>
+    <div class="about__col about__text">
+      <p>Dress 是一个面向初学者开放的 Git 练习项目：参与者 Fork 仓库、建立自己的文件夹、上传照片，再发起一次 Pull Request。仓库里的每一张照片，都来自一次这样的提交。</p>
+      <p>本站只做了一件事——把这些散落在 27 个字母目录里的图片，重新摊开来看。图片文件始终从 GitHub 读取，没有复制、没有改写。</p>
+    </div>
+    <div class="about__col about__links">
+      <a class="linkrow" href="https://github.com/big5468/Dress" target="_blank" rel="noopener">
+        <span>仓库地址</span><span class="mono">github.com/big5468/Dress ↗</span>
+      </a>
+      <a class="linkrow" href="https://github.com/big5468/Dress/blob/master/Q%26A.md" target="_blank" rel="noopener">
+        <span>这是什么项目</span><span class="mono">Q&amp;A ↗</span>
+      </a>
+      <a class="linkrow" href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">
+        <span>许可协议</span><span class="mono">CC BY-NC-SA 4.0 ↗</span>
+      </a>
+      <p class="about__note">照片版权归各贡献者所有。本站为非商业性的浏览界面，遵循相同方式共享。</p>
+    </div>
+  </div>
+  <div class="wrap colophon">
+    <span class="mono">DRESS / RANDOM WARDROBE</span>
+    <span class="mono" id="colophonStats">3,726 张 · 583 位贡献者</span>
+    <span class="mono">Images © their contributors</span>
+  </div>
+</footer>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="图片浏览" aria-hidden="true">
+  <img class="lb__ambient" id="lbAmbient" alt="" aria-hidden="true">
+  <div class="lb__top">
+    <div class="lb__counter mono"><b id="lbIndex">01</b><span>/</span><span id="lbTotal">10</span></div>
+    <div class="lb__hint mono">← → 切换 · Esc 关闭</div>
+    <button class="lb__close" id="lbClose" type="button" aria-label="关闭">关闭<kbd>Esc</kbd></button>
+  </div>
+
+  <div class="lb__stage" id="lbStage">
+    <button class="lb__nav lb__nav--prev" id="lbPrev" type="button" aria-label="上一张">←</button>
+    <figure class="lb__figure">
+      <img id="lbImg" src="" alt="">
+      <div class="lb__spinner" id="lbSpinner" aria-hidden="true"></div>
+    </figure>
+    <button class="lb__nav lb__nav--next" id="lbNext" type="button" aria-label="下一张">→</button>
+  </div>
+
+  <div class="lb__bottom">
+    <div class="lb__who">
+      <span class="lb__author"><span class="at">@</span><span id="lbAuthor"></span></span>
+      <button class="lb__only mono" id="lbOnly" type="button">只看 TA 的 10 张</button>
+    </div>
+    <div class="lb__file mono" id="lbFile"></div>
+    <div class="lb__links">
+      <span class="mono lb__meta" id="lbMeta"></span>
+      <a class="mono" id="lbRaw" target="_blank" rel="noopener">原图 ↗</a>
+      <a class="mono" id="lbGithub" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </div>
+</div>
+
+<noscript><p style="padding:24px;font-family:monospace;font-size:12px">这个页面需要启用 JavaScript 才能随机抽取图片。</p></noscript>
+<script src="data/images.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
