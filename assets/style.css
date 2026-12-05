@@ -755,6 +755,16 @@ a { color: inherit; }
 
 .colophon .mono { font-size: 8.5px; letter-spacing: .14em; }
 
+
+.bootfail {
+  margin: 0;
+  padding: 18px clamp(18px, 4vw, 48px);
+  font-size: 10px;
+  letter-spacing: .1em;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+
 /* ---------- sync log ---------- */
 
 .log {

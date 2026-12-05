@@ -180,8 +180,53 @@
 </div>
 
 <noscript><p style="padding:24px;font-family:monospace;font-size:12px">这个页面需要启用 JavaScript 才能随机抽取图片。</p></noscript>
-<script src="data/images.js"></script>
-<script src="data/changelog.js"></script>
-<script src="assets/app.js"></script>
+<p class="bootfail mono" id="bootFail" hidden>图片清单加载失败，请刷新页面重试。</p>
+
+<script>
+  // 图片清单约 230 KB，GitHub Pages 前面的加速网关对大文件偶发 502，
+  // 因此优先走 jsDelivr 的仓库边缘缓存，失败时逐级回落到其它节点和同源文件。
+  (function () {
+    var REMOTE = [
+      'https://cdn.jsdelivr.net/gh/2099742859-lgtm/dress-gallery@main/',
+      'https://fastly.jsdelivr.net/gh/2099742859-lgtm/dress-gallery@main/',
+      'https://gcore.jsdelivr.net/gh/2099742859-lgtm/dress-gallery@main/'
+    ];
+    // 本地预览（localhost / file://）直接用同目录文件，方便改完就生效
+    var isLocal = location.protocol === 'file:' ||
+      /^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(location.hostname);
+    var HOSTS = isLocal ? [''] : REMOTE.concat(['']);
+    var i = 0;
+
+    function boot() {
+      var app = document.createElement('script');
+      app.src = 'assets/app.js';
+      document.head.appendChild(app);
+    }
+
+    function loadMeta(base) {
+      var cl = document.createElement('script');
+      cl.src = base + 'data/changelog.js';
+      cl.onload = boot;
+      cl.onerror = boot;
+      document.head.appendChild(cl);
+    }
+
+    function loadData() {
+      if (i >= HOSTS.length) {
+        var tip = document.getElementById('bootFail');
+        if (tip) tip.hidden = false;
+        return;
+      }
+      var base = HOSTS[i++];
+      var el = document.createElement('script');
+      el.src = base + 'data/images.js';
+      el.onload = function () { loadMeta(base); };
+      el.onerror = loadData;
+      document.head.appendChild(el);
+    }
+
+    loadData();
+  })();
+</script>
 </body>
 </html>
