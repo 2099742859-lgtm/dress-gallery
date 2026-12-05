@@ -10,6 +10,12 @@
 - **灯箱浏览**：点击任意图片放大，支持 `←` `→` 切换、`Esc` 关闭、手机左右滑动；可一键「只看 TA 的 N 张」。
 - **其它**：`R` 键换一批、自动轮换（16 秒）、作者筛选、已相遇计数。
 
+## 在线地址
+
+**https://2099742859-lgtm.github.io/dress-gallery/**
+
+站点由 GitHub Pages 托管，每次 push 到 `main` 都会自动重新部署。
+
 ## 本地预览
 
 ```bash
@@ -43,6 +49,19 @@ python3 scripts/build_manifest.py --repo ../Dress --out data/images.js
 ```
 
 脚本会读取每张图片的尺寸（含 EXIF 方向），跳过损坏文件和过小的图标。
+
+## 定时同步上游
+
+`.github/workflows/pages.yml` 里内置了一个定时任务：
+
+| 项 | 值 |
+|---|---|
+| 触发时间 | 每周一、周四 09:00（北京时间，`cron: 0 1 * * 1,4`），平均 3.5 天一次 |
+| 检查方式 | 调用 GitHub API 读取 `big5468/Dress` 的 HEAD 提交，与 `data/upstream.json` 记录比对 |
+| 有新提交时 | 浅克隆上游 → 重新扫描生成 `data/images.js` → 记录新 HEAD → 提交并推送 → 自动重新部署 |
+| 没有新提交 | 直接跳过，不下载 1.6 GB 仓库 |
+
+也可以在 Actions 页面手动点 **Run workflow** 强制检查一次。
 
 ## 数据与版权
 
