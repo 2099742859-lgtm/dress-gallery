@@ -81,7 +81,7 @@ def main():
     letters = Counter(item[0].split("/")[0] for item in items)
 
     meta = {
-        "repo": "big5468/Dress",
+        "repo": "Cute-Dress/Dress",
         "branch": "master",
         "count": len(items),
         "authors": len(authors),

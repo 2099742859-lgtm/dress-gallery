@@ -5,10 +5,10 @@
 
   const BATCH_SIZE = 10;
   const AUTO_MS = 16000;
-  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/big5468/Dress@master/';
-  const SECONDARY_BASE = 'https://fastly.jsdelivr.net/gh/big5468/Dress@master/';
-  const TERTIARY_BASE = 'https://gcore.jsdelivr.net/gh/big5468/Dress@master/';
-  const GITHUB_BLOB = 'https://github.com/big5468/Dress/blob/master/';
+  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/Cute-Dress/Dress@master/';
+  const SECONDARY_BASE = 'https://fastly.jsdelivr.net/gh/Cute-Dress/Dress@master/';
+  const TERTIARY_BASE = 'https://gcore.jsdelivr.net/gh/Cute-Dress/Dress@master/';
+  const GITHUB_BLOB = 'https://github.com/Cute-Dress/Dress/blob/master/';
 
   const source = window.DRESS_DATA;
   const grid = document.getElementById('grid');
@@ -665,7 +665,7 @@
     const desc = document.querySelector('meta[name="description"]');
     if (desc) {
       desc.setAttribute('content',
-        'big5468/Dress 开源图集的可视化浏览界面：每次刷新，从 ' + countText + ' 张照片里随机抽 10 张。');
+        'Cute-Dress/Dress 开源图集的可视化浏览界面：每次刷新，从 ' + countText + ' 张照片里随机抽 10 张。');
     }
     const og = document.querySelector('meta[property="og:description"]');
     if (og) {

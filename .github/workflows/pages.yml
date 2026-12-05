@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  UPSTREAM: big5468/Dress
+  UPSTREAM: Cute-Dress/Dress
   UPSTREAM_BRANCH: master
 
 jobs:

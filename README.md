@@ -1,10 +1,10 @@
 # Dress · 随机衣橱
 
-把 [big5468/Dress](https://github.com/big5468/Dress) 仓库里的 3,726 张照片做成的一个浏览界面：**每次刷新随机抽 10 张**，排成三列瀑布流。
+把 [Cute-Dress/Dress](https://github.com/Cute-Dress/Dress) 仓库里的 3,743 张照片做成的一个浏览界面：**每次刷新随机抽 10 张**，排成三列瀑布流。
 
 ## 特点
 
-- **刷新即换片**：每次打开 / 刷新页面，从 3,726 张里随机抽 10 张，随机分布在 583 位作者之间，尽量避免同一批出现重复作者。
+- **刷新即换片**：每次打开 / 刷新页面，从 3,743 张里随机抽 10 张，随机分布在 585 位作者之间，尽量避免同一批出现重复作者。
 - **不用下载图片**：所有图片直接走 jsDelivr 的 GitHub 边缘缓存，仓库本身只有 200 KB 数据清单。
 - **三列瀑布流**：按真实图片比例排版，LPT + 实测高度微调列高，图片加载前用比例占位，不抖动。
 - **灯箱浏览**：点击任意图片放大，支持 `←` `→` 切换、`Esc` 关闭、手机左右滑动；可一键「只看 TA 的 N 张」。
@@ -57,7 +57,7 @@ python3 scripts/build_manifest.py --repo ../Dress --out data/images.js
 | 项 | 值 |
 |---|---|
 | 触发时间 | 每周一、周四 09:00（北京时间，`cron: 0 1 * * 1,4`），平均 3.5 天一次 |
-| 检查方式 | 调用 GitHub API 读取 `big5468/Dress` 的 HEAD 提交，与 `data/upstream.json` 记录比对 |
+| 检查方式 | 调用 GitHub API 读取 `Cute-Dress/Dress` 的 HEAD 提交，与 `data/upstream.json` 记录比对 |
 | 有新提交时 | 浅克隆上游 → 重新扫描生成 `data/images.js` → 记录新 HEAD → 提交并推送 → 自动重新部署 |
 | 没有新提交 | 直接跳过，不下载 1.6 GB 仓库 |
 | 合并之后 | 在页面底部追加一条更新公告，并重新部署 |
@@ -74,7 +74,7 @@ python3 scripts/build_manifest.py --repo ../Dress --out data/images.js
 # 手动补一条（一般不需要，Actions 会自动写）
 python3 scripts/append_changelog.py --file data/changelog.js \
   --date 2026-12-08 --commits 3 --added 12 --total 3738 \
-  --compare https://github.com/big5468/Dress/compare/aaa...bbb \
+  --compare https://github.com/Cute-Dress/Dress/compare/aaa...bbb \
   --run https://github.com/2099742859-lgtm/dress-gallery/actions/runs/123
 ```
 
@@ -82,5 +82,5 @@ python3 scripts/append_changelog.py --file data/changelog.js \
 
 ## 数据与版权
 
-- 图片与项目内容来自 [big5468/Dress](https://github.com/big5468/Dress)，遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
+- 图片与项目内容来自 [Cute-Dress/Dress](https://github.com/Cute-Dress/Dress)，遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。
 - 照片版权归各贡献者所有，本页面仅作非商业性的浏览展示，不复制、不改写原始文件。
