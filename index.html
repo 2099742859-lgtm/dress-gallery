@@ -115,6 +115,9 @@
       </p>
     </div>
     <ol class="log__list" id="logList"></ol>
+    <div class="log__more" id="logMore" hidden>
+      <button class="log__moreBtn" id="logMoreBtn" type="button" aria-expanded="false">查看全部更新 ↓</button>
+    </div>
   </div>
 </section>
 
@@ -167,7 +170,7 @@
 
   <div class="lb__bottom">
     <div class="lb__who">
-      <span class="lb__author"><span class="at">@</span><span id="lbAuthor"></span></span>
+      <span class="lb__author"><span class="at">@</span><a id="lbAuthor" target="_blank" rel="noopener noreferrer"></a><span class="lb__arrow" aria-hidden="true">↗</span></span>
       <button class="lb__only mono" id="lbOnly" type="button">只看 TA 的 10 张</button>
     </div>
     <div class="lb__file mono" id="lbFile"></div>

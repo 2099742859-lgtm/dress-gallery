@@ -17,6 +17,18 @@
   let activeSource = 0;
   const GITHUB_BLOB = 'https://github.com/Cute-Dress/Dress/blob/master/';
 
+  // 作者目录名多数就是贡献者的 GitHub ID；少量用了下划线、括号等 GitHub 不允许的字符，
+  // 这类没法直连个人主页，退回到 GitHub 的用户搜索页。
+  const GH_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
+  function profileUrl(name) {
+    return GH_NAME.test(name)
+      ? 'https://github.com/' + encodeURIComponent(name)
+      : 'https://github.com/search?q=' + encodeURIComponent(name) + '&type=users';
+  }
+  function isRealProfile(name) {
+    return GH_NAME.test(name);
+  }
+
   const source = window.DRESS_DATA;
   const grid = document.getElementById('grid');
   const bar = document.getElementById('bar');
@@ -386,8 +398,15 @@
     frame.appendChild(zoom);
 
     const cap = document.createElement('figcaption');
-    const author = document.createElement('span');
+    const author = document.createElement('a');
     author.className = 'card__author';
+    author.href = profileUrl(img.a);
+    author.target = '_blank';
+    author.rel = 'noopener noreferrer';
+    author.title = isRealProfile(img.a)
+      ? '@' + img.a + ' 的 GitHub 主页'
+      : '在 GitHub 上搜索 @' + img.a;
+    author.addEventListener('click', function (e) { e.stopPropagation(); });
     const at = document.createElement('span');
     at.className = 'at';
     at.textContent = '@';
@@ -403,8 +422,12 @@
     card.appendChild(frame);
     card.appendChild(cap);
 
-    card.addEventListener('click', function () { openLightbox(Number(card.dataset.index) || 0); });
+    card.addEventListener('click', function (e) {
+      if (e.target.closest('.card__author')) return;
+      openLightbox(Number(card.dataset.index) || 0);
+    });
     card.addEventListener('keydown', function (e) {
+      if (e.target.closest('.card__author')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         openLightbox(Number(card.dataset.index) || 0);
@@ -515,6 +538,7 @@
     document.getElementById('lbIndex').textContent = pad(lbIndex + 1, 2);
     document.getElementById('lbTotal').textContent = pad(batch.length, 2);
     document.getElementById('lbAuthor').textContent = img.a;
+    document.getElementById('lbAuthor').href = profileUrl(img.a);
     document.getElementById('lbFile').textContent = img.p;
     document.getElementById('lbMeta').textContent =
       img.w + '×' + img.h + ' · ' + formatSize(img.s);
@@ -644,20 +668,30 @@
 
   /* ---------- sync log ---------- */
 
+  // 公告只铺最近几条，其余折叠。数据再多也不会把页面拉长：
+  // 展开后列表限高、内部滚动，最多渲染 30 条。
+  const LOG_COLLAPSED = 4;
+  const LOG_MAX = 30;
+
   function renderLog() {
     const entries = Array.isArray(window.DRESS_CHANGELOG) ? window.DRESS_CHANGELOG.slice() : [];
     const section = document.getElementById('log');
     const list = document.getElementById('logList');
+    const more = document.getElementById('logMore');
+    const moreBtn = document.getElementById('logMoreBtn');
     if (!section || !list || !entries.length) return;
 
     entries.sort(function (a, b) {
       return String(b.d || '').localeCompare(String(a.d || ''));
     });
 
-    entries.slice(0, 12).forEach(function (e, i) {
+    const shown = entries.slice(0, LOG_MAX);
+    let expanded = false;
+
+    function buildItem(e, i) {
       const li = document.createElement('li');
       li.className = 'log__item' + (e.first ? ' log__item--first' : '');
-      li.style.setProperty('--d', (i * 45) + 'ms');
+      li.style.setProperty('--d', Math.min(i, 12) * 45 + 'ms');
 
       const date = document.createElement('span');
       date.className = 'log__date';
@@ -714,9 +748,43 @@
       li.appendChild(date);
       li.appendChild(body);
       li.appendChild(links);
-      list.appendChild(li);
-    });
+      return li;
+    }
 
+    function paint() {
+      const n = expanded ? shown.length : Math.min(LOG_COLLAPSED, shown.length);
+      list.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      shown.slice(0, n).forEach(function (e, i) { frag.appendChild(buildItem(e, i)); });
+      list.appendChild(frag);
+      list.classList.toggle('is-scroll', expanded && n > LOG_COLLAPSED + 2);
+
+      if (!more || !moreBtn) return;
+      if (shown.length <= LOG_COLLAPSED) {
+        more.hidden = true;
+        return;
+      }
+      more.hidden = false;
+      moreBtn.textContent = expanded
+        ? '收起'
+        : '查看全部 ' + shown.length + ' 条更新 ↓';
+      moreBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      list.setAttribute('aria-label', expanded ? '全部更新记录' : '最近更新记录');
+    }
+
+    if (moreBtn && !moreBtn.dataset.bound) {
+      moreBtn.dataset.bound = '1';
+      moreBtn.addEventListener('click', function () {
+        expanded = !expanded;
+        paint();
+        if (!expanded) {
+          const top = section.getBoundingClientRect().top + window.pageYOffset - 24;
+          window.scrollTo({ top: top, behavior: 'smooth' });
+        }
+      });
+    }
+
+    paint();
     section.hidden = false;
   }
 

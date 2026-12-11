@@ -8,16 +8,16 @@
 - **不用下载图片**：图片走 GitHub 反代与 jsDelivr 边缘缓存，页面启动时自动探测哪个节点能连通（`ghfast` → `gh-proxy` → `jsDelivr` → `Fastly` → `Gcore`），仓库本身只有 1 MB 左右。
 - **三列瀑布流**：按真实图片比例排版，LPT + 实测高度微调列高，图片加载前用比例占位，不抖动。
 - **灯箱浏览**：点击任意图片放大，支持 `←` `→` 切换、`Esc` 关闭、手机左右滑动；可一键「只看 TA 的 N 张」。
+- **作者可直达**：图片下方与灯箱里的 `@作者名` 都是链接，点击直达其 GitHub 主页；少数用了下划线等 GitHub 不允许字符的目录名，会跳到 GitHub 用户搜索结果。
 - **其它**：`R` 键换一批、自动轮换（16 秒）、作者筛选、已相遇计数。
 
 ## 在线地址
 
 | 入口 | 地址 | 说明 |
 |---|---|---|
-| 国内镜像 | **https://a0649a4b315a38c81.app.workbuddy.host/?sharecode=LOSAHFE6FL** | 国内 CDN，校园网/移动网络推荐 |
-| GitHub Pages | https://2099742859-lgtm.github.io/dress-gallery/ | 源码同步后自动部署，国内直连较慢 |
+| GitHub Pages | **https://2099742859-lgtm.github.io/dress-gallery/** | 每次 push 自动部署，国内直连较慢 |
 
-镜像站是静态快照，上游同步后需要重新发布一次才能看到新照片；GitHub Pages 每次 push 自动更新。
+> 此前挂在国内 CDN 上的镜像已下线（静态快照无法跟上游更新，且部分校园网访问受限），只保留 GitHub Pages 一个入口。
 
 站点由 GitHub Pages 托管，每次 push 到 `main` 都会自动重新部署。
 
@@ -88,6 +88,8 @@ python3 scripts/append_changelog.py --file data/changelog.js \
 ```
 
 同一天多次同步会合并成一条，最多保留 40 条。
+
+页面只铺最近 4 条，其余收在「查看全部 N 条更新」按钮里；展开后列表最高 400px、内部滚动，最多渲染 30 条 —— 同步次数再多也不会把页面拉长。
 
 ## 数据源变更记录
 
