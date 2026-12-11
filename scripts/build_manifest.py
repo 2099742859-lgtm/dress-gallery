@@ -95,6 +95,14 @@ def main():
         json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
         fh.write(";")
 
+    # 同时落一份纯 JSON：前端优先 fetch 它（可缓存 / 可 gzip / 不必当脚本解析），
+    # .js 版本保留给旧用法和 file:// 双击打开的场合，两份内容始终一致。
+    if args.out.endswith(".js"):
+        json_out = args.out[:-3] + ".json"
+        with open(json_out, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+        print("written:", os.path.abspath(json_out), round(os.path.getsize(json_out) / 1024, 1), "KB")
+
     print("images:", len(items), "authors:", len(authors), "skipped:", len(skipped))
     print("written:", os.path.abspath(args.out), round(os.path.getsize(args.out) / 1024, 1), "KB")
 

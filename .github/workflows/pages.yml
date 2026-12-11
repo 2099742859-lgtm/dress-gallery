@@ -134,7 +134,7 @@ jobs:
         run: |
           git config user.name "dress-bot"
           git config user.email "dress-bot@users.noreply.github.com"
-          git add data/images.js data/upstream.json data/changelog.js
+          git add data/images.js data/images.json data/upstream.json data/changelog.js
           if git diff --cached --quiet; then
             echo "没有需要提交的变化"
           else
