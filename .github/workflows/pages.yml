@@ -145,6 +145,14 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
 
+      # 页面优先从 jsDelivr 读清单，@main 的缓存默认能留几个小时，
+      # 刚合并完就访问会看到旧数字，所以主动清一次边缘缓存。
+      - name: Purge jsDelivr cache
+        run: |
+          for f in data/images.js data/changelog.js; do
+            curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/$f" >/dev/null || true
+          done
+
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
