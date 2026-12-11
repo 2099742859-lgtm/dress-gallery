@@ -5,9 +5,16 @@
 
   const BATCH_SIZE = 10;
   const AUTO_MS = 16000;
-  const PRIMARY_BASE = 'https://cdn.jsdelivr.net/gh/Cute-Dress/Dress@master/';
-  const SECONDARY_BASE = 'https://fastly.jsdelivr.net/gh/Cute-Dress/Dress@master/';
-  const TERTIARY_BASE = 'https://gcore.jsdelivr.net/gh/Cute-Dress/Dress@master/';
+  // 图片节点候选：对国内直连友好的 GitHub 反代排在前面，jsDelivr 系列兜底。
+  // 页面启动时会实测哪一个真能连通，再把整屏图片切到可用节点上。
+  const SOURCES = [
+    { id: 'ghfast',  label: 'ghfast',   base: 'https://ghfast.top/https://raw.githubusercontent.com/Cute-Dress/Dress/master/' },
+    { id: 'ghproxy', label: 'gh-proxy', base: 'https://gh-proxy.com/https://raw.githubusercontent.com/Cute-Dress/Dress/master/' },
+    { id: 'jsdelivr', label: 'jsDelivr', base: 'https://cdn.jsdelivr.net/gh/Cute-Dress/Dress@master/' },
+    { id: 'fastly',  label: 'Fastly',   base: 'https://fastly.jsdelivr.net/gh/Cute-Dress/Dress@master/' },
+    { id: 'gcore',   label: 'Gcore',    base: 'https://gcore.jsdelivr.net/gh/Cute-Dress/Dress@master/' }
+  ];
+  let activeSource = 0;
   const GITHUB_BLOB = 'https://github.com/Cute-Dress/Dress/blob/master/';
 
   const source = window.DRESS_DATA;
@@ -49,29 +56,100 @@
     return p.split('/').map(encodeURIComponent).join('/');
   }
 
-  function rawUrl(p) {
-    return PRIMARY_BASE + encodePath(p);
+  function sourceUrl(index, p) {
+    return SOURCES[index].base + encodePath(p);
   }
 
-  // 直接使用 jsDelivr 的 GitHub 边缘缓存，避免第三方缩放服务的并发限制
+  function rawUrl(p) {
+    return sourceUrl(activeSource, p);
+  }
+
   function thumbUrl(p) {
     return rawUrl(p);
   }
 
+  // 从当前节点起轮询全部节点，最后回落到本地副本
   function fallbacks(p) {
     const enc = encodePath(p);
-    return [
-      rawUrl(p),
-      SECONDARY_BASE + enc,
-      TERTIARY_BASE + enc,
-      '../Dress/' + enc
-    ];
+    const list = [];
+    for (let k = 0; k < SOURCES.length; k++) {
+      list.push(SOURCES[(activeSource + k) % SOURCES.length].base + enc);
+    }
+    list.push('../Dress/' + enc);
+    return list;
+  }
+
+  // 用最小的一张图试探各节点：当前节点能通就沿用它，否则取顺位最靠前的可用节点
+  function pickSource() {
+    return new Promise(function (resolve) {
+      if (!window.Image) { resolve(0); return; }
+
+      const ok = new Array(SOURCES.length).fill(false);
+      let pending = SOURCES.length;
+      let settled = false;
+
+      function finish() {
+        if (settled) return;
+        settled = true;
+        for (let i = 0; i < ok.length; i++) {
+          if (ok[i]) { resolve(i); return; }
+        }
+        resolve(activeSource);
+      }
+
+      const timer = setTimeout(finish, 4000);
+
+      SOURCES.forEach(function (src, index) {
+        const probe = new Image();
+        probe.onload = function () {
+          ok[index] = true;
+          // 当前节点可用就不必再等其它节点
+          if (index === activeSource) {
+            clearTimeout(timer);
+            resolve(activeSource);
+            settled = true;
+          }
+          if (--pending === 0) finish();
+        };
+        probe.onerror = function () {
+          if (--pending === 0) finish();
+        };
+        probe.src = src.base + encodePath(PROBE_PATH);
+      });
+    });
+  }
+
+  // 探测结果与当前节点不同时，把已经上屏的图片换到新节点（只换地址，不重排）
+  function switchSource(index) {
+    if (index === activeSource) return;
+    activeSource = index;
+    const cards = grid.querySelectorAll('.card');
+    Array.prototype.forEach.call(cards, function (card) {
+      const row = IMAGES[Number(card.dataset.img)];
+      const im = card.querySelector('img');
+      if (!row || !im) return;
+      if (card.classList.contains('is-loaded') || card.classList.contains('is-failed')) return;
+      im.src = rawUrl(row.p);
+    });
+    if (lbOpen && batch[lbIndex]) {
+      updateLightbox();
+    }
   }
 
   function formatSize(bytes) {
     if (bytes >= 1048576) return (bytes / 1048576).toFixed(1) + ' MB';
     return Math.max(1, Math.round(bytes / 1024)) + ' KB';
   }
+
+  // 探测节点用的小图（清单里体积最小的一张）
+  const PROBE_PATH = (function () {
+    let best = null;
+    for (let i = 0; i < IMAGES.length; i++) {
+      const row = IMAGES[i];
+      if (!best || row.s < best.s) best = row;
+    }
+    return best ? best.p : '';
+  })();
 
   function pad(n, len) {
     return String(n).padStart(len, '0');
@@ -411,13 +489,7 @@
     const img = batch[lbIndex];
     if (!img) return;
 
-    lbUrls = [
-      thumbUrl(img.p),
-      rawUrl(img.p),
-      SECONDARY_BASE + encodePath(img.p),
-      TERTIARY_BASE + encodePath(img.p),
-      '../Dress/' + encodePath(img.p)
-    ];
+    lbUrls = fallbacks(img.p);
     lbStep = 0;
     lbImg.classList.remove('is-ready');
     lb.classList.add('is-loading');
@@ -651,12 +723,10 @@
   /* ---------- boot ---------- */
 
   function fillStats() {
-    const photos = document.querySelector('.stat dd[data-count="3726"]');
-    const people = document.querySelector('.stat dd[data-count="583"]');
-    if (photos) photos.textContent = TOTAL.toLocaleString('en-US');
-    if (people) people.textContent = String(AUTHOR_COUNT);
-    const sections = document.querySelectorAll('.stat dd')[2];
-    if (sections) sections.textContent = String(SECTIONS);
+    const stats = document.querySelectorAll('.stat dd');
+    if (stats[0]) stats[0].textContent = TOTAL.toLocaleString('en-US');
+    if (stats[1]) stats[1].textContent = String(AUTHOR_COUNT);
+    if (stats[2]) stats[2].textContent = String(SECTIONS);
     document.getElementById('colophonStats').textContent =
       TOTAL.toLocaleString('en-US') + ' 张 · ' + AUTHOR_COUNT + ' 位贡献者';
 
@@ -679,4 +749,7 @@
   batch = makeBatch();
   batchNo = 1;
   layout();
+
+  // 图片节点探测：先用第一顺位渲染，探测出更快/可用的节点后再整屏切换
+  pickSource().then(switchSource);
 })();

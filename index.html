@@ -191,10 +191,13 @@
       'https://fastly.jsdelivr.net/gh/2099742859-lgtm/dress-gallery@main/',
       'https://gcore.jsdelivr.net/gh/2099742859-lgtm/dress-gallery@main/'
     ];
-    // 本地预览（localhost / file://）直接用同目录文件，方便改完就生效
-    var isLocal = location.protocol === 'file:' ||
-      /^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(location.hostname);
-    var HOSTS = isLocal ? [''] : REMOTE.concat(['']);
+    // 本地预览（localhost / file://）与国内托管（workbuddy）直接读同源文件，
+    // 只有 GitHub Pages 那种慢速源才优先走 CDN
+    var host = location.hostname;
+    var sameOriginFirst = location.protocol === 'file:' ||
+      /^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(host) ||
+      /workbuddy\.(host|cn)$/i.test(host);
+    var HOSTS = sameOriginFirst ? [''].concat(REMOTE) : REMOTE.concat(['']);
     var i = 0;
 
     function boot() {
