@@ -41,7 +41,8 @@ dress-gallery/
 ├── data/
 │   ├── images.js          图片清单（脚本版，兼容旧用法）约 230 KB
 │   ├── images.json        同一份清单的 JSON 版（前端优先用它）约 230 KB
-│   ├── changelog.js       更新公告
+│   ├── changelog.js       更新公告（脚本版）
+│   ├── changelog.json     同一份公告的 JSON 版
 │   └── upstream.json      上次同步的上游提交
 └── scripts/
     ├── build_manifest.py   重新扫描仓库生成清单
@@ -100,7 +101,9 @@ python3 scripts/append_changelog.py --file data/changelog.js \
   --run https://github.com/2099742859-lgtm/dress-gallery/actions/runs/123
 ```
 
-同一天多次同步会合并成一条，最多保留 40 条。页面默认铺最近 3 条，其余收在「查看全部 N 条更新」里。
+同一天多次同步会合并成一条，最多保留 40 条。
+
+页面默认只铺最近 3 条，三条以内不出现「查看全部」；更多记录收在「查看全部 N 条更新」里，展开后列表限高 380px、内部滚动，同步次数再多也不会把页面拉长。
 
 ## 数据源变更记录
 

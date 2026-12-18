@@ -418,6 +418,9 @@
       }));
       btn.textContent = expanded ? '收起' : '查看全部 ' + entries.length + ' 条更新 ↓';
       btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      // 只有三条以内就不必出现「查看全部」，展开后列表限高内部滚动
+      moreWrap.hidden = entries.length <= 3;
+      list.classList.toggle('is-expanded', expanded);
     }
     btn.addEventListener('click', function () { expanded = !expanded; paint(); });
     paint();
@@ -797,8 +800,16 @@
       if (!photos.length) frag.appendChild(h('div', { class: 'sp__empty', text: '没有匹配的照片路径。' }));
       photos.forEach(function (idx) {
         var im = S.images[idx];
-        var row = h('a', { class: 'sp__row', href: '#/p/' + encodeURIComponent(im.p) }, [
-          h('span', { text: im.p.split('/').slice(-1)[0] }),
+        var segs = im.p.split('/');
+        var row = h('a', { class: 'sp__row sp__row--photo', href: '#/p/' + encodeURIComponent(im.p) }, [
+          h('img', {
+            class: 'sp__thumb', src: thumb(im.p, 120), alt: '', loading: 'lazy', decoding: 'async',
+            style: im.c ? 'background:#' + im.c : null
+          }),
+          h('span', { class: 'sp__pt' }, [
+            h('span', { class: 'sp__pname', text: segs.slice(-1)[0] }),
+            h('span', { class: 'sp__pdir', text: segs.slice(0, -1).join(' / ') })
+          ]),
           h('span', { class: 'mono', text: '@' + im.a })
         ]);
         row.addEventListener('click', closeSearch);
@@ -902,7 +913,7 @@
         break;
     }
     syncNav(r);
-    document.title = 'Dress — 随机衣橱' + (r.name === 'author' ? ' · @' + r.who : r.name === 'section' ? ' · 分区 ' + r.letter : r.name === 'saved' ? ' · 收藏' : '');
+    document.title = 'Dress — 随机衣橱' + (r.name === 'author' ? ' · @' + r.who : r.name === 'section' ? ' · 分区 ' + r.letter : r.name === 'saved' ? ' · 收藏' : '') + ' · ' + fmt(S.total) + ' 张';
     syncSavedUI();
   }
 
@@ -971,7 +982,7 @@
   /* ---------- 启动 ---------- */
 
   function loadJSON(url) {
-    return fetch(url, { cache: 'force-cache' }).then(function (r) {
+    return fetch(url, { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.json();
     });
@@ -1060,6 +1071,13 @@
     if (boot) boot.remove();
     $('footStats').textContent =
       fmt(S.total) + ' 张 · ' + S.authors + ' 位贡献者 · ' + S.sections + ' 个分区';
+
+    var desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content',
+      'Cute-Dress/Dress 开源图集：' + fmt(S.total) + ' 张照片，随机抽 10 张，也可以按分区逛、按作者找。');
+    var ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) ogDesc.setAttribute('content',
+      '从 ' + fmt(S.total) + ' 张照片里随机抽 10 张，也可以按分区逛、按作者找。');
 
     history.replaceState({ start: true }, '', location.hash || '#/');
     route();

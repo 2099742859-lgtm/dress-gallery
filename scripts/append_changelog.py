@@ -33,6 +33,10 @@ def save(path, items):
     pretty = ",\n  ".join(json.dumps(i, ensure_ascii=False) for i in items[:MAX_ITEMS])
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(PREFIX + "[\n  " + pretty + "\n];\n")
+    # 前端优先 fetch 的 JSON 版，与 .js 内容保持一致
+    if path.endswith(".js"):
+        with open(path[:-3] + ".json", "w", encoding="utf-8") as fh:
+            fh.write(body)
     return len(body)
 
 

@@ -40,8 +40,15 @@ jobs:
         if: github.event_name != 'push'
         run: |
           set -euo pipefail
-          HEAD_SHA=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/commits/${UPSTREAM_BRANCH}" \
-            | python -c 'import json,sys;print(json.load(sys.stdin)["sha"])')
+          # 用 git ls-remote 取上游 HEAD：匿名 GitHub API 在共享 runner 上会被限流 403
+          HEAD_SHA=""
+          for attempt in 1 2 3; do
+            HEAD_SHA=$(git ls-remote "https://github.com/${UPSTREAM}.git" "refs/heads/${UPSTREAM_BRANCH}" | cut -f1) || true
+            [ -n "$HEAD_SHA" ] && break
+            echo "获取上游 HEAD 失败，第 ${attempt} 次重试…"
+            sleep $((attempt * 5))
+          done
+          [ -n "$HEAD_SHA" ] || { echo "无法读取上游 HEAD"; exit 1; }
           OLD_SHA=""
           if [ -f data/upstream.json ]; then
             OLD_SHA=$(python -c 'import json;print(json.load(open("data/upstream.json")).get("sha",""))')
@@ -84,6 +91,7 @@ jobs:
           echo "新清单: $NEW 张"
           echo "old=$OLD" >> "$GITHUB_OUTPUT"
           echo "new=$NEW" >> "$GITHUB_OUTPUT"
+          echo "added=$((NEW - OLD))" >> "$GITHUB_OUTPUT"
 
       # 取上游这段提交区间的数量与对比链接，用于公告里的「上游对比」
       - name: Fetch upstream commit range
@@ -96,7 +104,11 @@ jobs:
           COMPARE="https://github.com/${UPSTREAM}/compare/${PREV}...${HEAD}"
           COMMITS=0
           if [ -n "$PREV" ]; then
-            RESP=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/compare/${PREV}...${HEAD}" || true)
+            for attempt in 1 2 3; do
+              RESP=$(curl -fsSL "https://api.github.com/repos/${UPSTREAM}/compare/${PREV}...${HEAD}" 2>/dev/null) && break
+              RESP=""
+              sleep $((attempt * 3))
+            done
             if [ -n "$RESP" ]; then
               COMMITS=$(printf '%s' "$RESP" | python -c 'import json,sys;print(json.load(sys.stdin).get("total_commits",0))' 2>/dev/null || echo 0)
               URL=$(printf '%s' "$RESP" | python -c 'import json,sys;print(json.load(sys.stdin).get("html_url",""))' 2>/dev/null || echo "")
@@ -134,11 +146,11 @@ jobs:
         run: |
           git config user.name "dress-bot"
           git config user.email "dress-bot@users.noreply.github.com"
-          git add data/images.js data/images.json data/upstream.json data/changelog.js
+          git add data/images.js data/images.json data/upstream.json data/changelog.js data/changelog.json
           if git diff --cached --quiet; then
             echo "没有需要提交的变化"
           else
-            git commit -m "chore(sync): ${UPSTREAM} ${GITHUB_SHA:0:7} · +${{ steps.manifest.outputs.new }} 张 ($(date -u +%Y-%m-%d))"
+            git commit -m "chore(sync): ${UPSTREAM} ${GITHUB_SHA:0:7} · +${{ steps.manifest.outputs.added }} 张 ($(date -u +%Y-%m-%d))"
             git push
           fi
 
@@ -149,7 +161,7 @@ jobs:
       # 刚合并完就访问会看到旧数字，所以主动清一次边缘缓存。
       - name: Purge jsDelivr cache
         run: |
-          for f in data/images.js data/changelog.js; do
+          for f in data/images.js data/images.json data/changelog.js data/changelog.json; do
             curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/$f" >/dev/null || true
           done
 
